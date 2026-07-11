@@ -1,0 +1,5 @@
+Django>=5.0,<5.1
+psycopg2-binary>=2.9
+openai>=1.40
+mcp>=1.2.0
+Faker>=25.0

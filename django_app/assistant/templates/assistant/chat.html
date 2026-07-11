@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat de datos - Lab MCP + Docker Model Runner</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0; padding: 0;
+    background: #f4f5f7; color: #1a1a1a;
+    display: flex; justify-content: center;
+  }
+  @media (prefers-color-scheme: dark) {
+    body { background: #17181c; color: #e8e8e8; }
+    .card { background: #24262b !important; border-color: #34363b !important; }
+    .msg.bot { background: #2e3036 !important; }
+    .msg.user { background: #2a4d3e !important; }
+    textarea, input { background: #1c1d21 !important; color: #eee !important; border-color: #3a3c42 !important; }
+    .sql-box { background: #1c1d21 !important; color: #9fe3b0 !important; }
+  }
+  .wrap { width: 100%; max-width: 760px; padding: 24px 16px; }
+  h1 { font-size: 1.3rem; margin-bottom: 4px; }
+  .subtitle { color: #666; font-size: 0.9rem; margin-bottom: 16px; }
+  .card { background: #fff; border: 1px solid #e2e2e2; border-radius: 12px; padding: 16px; }
+  #messages { display: flex; flex-direction: column; gap: 12px; max-height: 60vh; overflow-y: auto; margin-bottom: 12px; }
+  .msg { padding: 10px 14px; border-radius: 10px; max-width: 90%; white-space: pre-wrap; }
+  .msg.user { background: #d7f0e2; align-self: flex-end; }
+  .msg.bot { background: #eef0f3; align-self: flex-start; }
+  .msg.error { background: #fddede; align-self: flex-start; }
+  details.sql { margin-top: 6px; font-size: 0.8rem; }
+  .sql-box { background: #f0f0f0; padding: 8px; border-radius: 6px; overflow-x: auto; display: block; }
+  table.result { border-collapse: collapse; margin-top: 6px; font-size: 0.8rem; width: 100%; }
+  table.result th, table.result td { border: 1px solid #ccc; padding: 4px 6px; text-align: left; }
+  form { display: flex; gap: 8px; }
+  textarea { flex: 1; resize: none; padding: 10px; border-radius: 8px; border: 1px solid #ccc; font-size: 0.95rem; }
+  button { padding: 0 18px; border: none; border-radius: 8px; background: #1f8a4c; color: #fff; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: 0.6; cursor: default; }
+  .examples { margin-top: 10px; font-size: 0.85rem; color: #666; }
+  .examples button { background: none; border: 1px solid #ccc; color: inherit; padding: 4px 10px; border-radius: 999px; margin: 2px; font-weight: 400; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🛒 Chat de datos de la tienda</h1>
+  <div class="subtitle">Pregunta en español sobre productos, clientes y órdenes. El LLM local (Docker Model Runner) genera el SQL y explica el resultado.</div>
+  <div class="card">
+    <div id="messages"></div>
+    <form id="chat-form">
+      <textarea id="message" rows="2" placeholder="Ej: ¿Cuáles son los 5 productos más vendidos?"></textarea>
+      <button type="submit" id="send-btn">Enviar</button>
+    </form>
+    <div class="examples">
+      Ejemplos:
+      <button type="button" class="ex">¿Cuántos clientes hay por país?</button>
+      <button type="button" class="ex">¿Cuál es el producto más caro de la categoría Electrónica?</button>
+      <button type="button" class="ex">¿Cuánto se ha vendido en total en órdenes pagadas?</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function getCookie(name) {
+  const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
+  return match ? decodeURIComponent(match[2]) : null;
+}
+
+const messagesEl = document.getElementById('messages');
+const form = document.getElementById('chat-form');
+const input = document.getElementById('message');
+const sendBtn = document.getElementById('send-btn');
+
+function addMessage(text, cls) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + cls;
+  div.textContent = text;
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return div;
+}
+
+function addBotResult(data) {
+  const div = document.createElement('div');
+  div.className = 'msg bot';
+  const answer = document.createElement('div');
+  answer.textContent = data.answer;
+  div.appendChild(answer);
+
+  if (data.sql) {
+    const details = document.createElement('details');
+    details.className = 'sql';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Ver SQL generado y filas';
+    details.appendChild(summary);
+
+    const sqlBox = document.createElement('code');
+    sqlBox.className = 'sql-box';
+    sqlBox.textContent = data.sql;
+    details.appendChild(sqlBox);
+
+    if (data.rows && data.rows.length) {
+      const table = document.createElement('table');
+      table.className = 'result';
+      const thead = document.createElement('tr');
+      data.columns.forEach(c => {
+        const th = document.createElement('th');
+        th.textContent = c;
+        thead.appendChild(th);
+      });
+      table.appendChild(thead);
+      data.rows.forEach(row => {
+        const tr = document.createElement('tr');
+        data.columns.forEach(c => {
+          const td = document.createElement('td');
+          td.textContent = row[c];
+          tr.appendChild(td);
+        });
+        table.appendChild(tr);
+      });
+      details.appendChild(table);
+    }
+    div.appendChild(details);
+  }
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+async function sendMessage(text) {
+  addMessage(text, 'user');
+  sendBtn.disabled = true;
+  const thinking = addMessage('Pensando... (el modelo puede tardar unos segundos)', 'bot');
+
+  try {
+    const resp = await fetch('/api/chat/', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': getCookie('csrftoken'),
+      },
+      body: JSON.stringify({message: text}),
+    });
+    const data = await resp.json();
+    thinking.remove();
+    if (!resp.ok) {
+      addMessage((data.error || 'Error desconocido') + (data.sql ? '\nSQL: ' + data.sql : ''), 'error');
+    } else {
+      addBotResult(data);
+    }
+  } catch (err) {
+    thinking.remove();
+    addMessage('Error de red: ' + err, 'error');
+  } finally {
+    sendBtn.disabled = false;
+  }
+}
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  sendMessage(text);
+});
+
+document.querySelectorAll('.ex').forEach(btn => {
+  btn.addEventListener('click', () => sendMessage(btn.textContent));
+});
+</script>
+</body>
+</html>

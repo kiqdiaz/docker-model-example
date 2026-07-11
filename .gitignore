@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.env
+db_data/
+
+# Claude Code local settings (may contain local permissions/config)
+.claude/
+
+# Python
+*.pyo
+*.egg-info/
+.venv/
+venv/
+
+# Django
+*.sqlite3
+staticfiles/
