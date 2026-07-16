@@ -5,8 +5,8 @@ from django.db import connection
 
 class Command(BaseCommand):
     help = (
-        "Crea (si no existe) el rol de PostgreSQL de solo lectura usado por las "
-        "herramientas del MCP para ejecutar SQL generado por el LLM de forma segura."
+        "Crea (si no existe) el rol de PostgreSQL de solo lectura usado para "
+        "ejecutar de forma segura el SQL generado por el LLM."
     )
 
     def handle(self, *args, **options):

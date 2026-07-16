@@ -1,9 +1,9 @@
 """
-Herramientas de acceso a datos usadas tanto por el chat web como por el
-servidor MCP (mcp_server.py). Toda ejecución de SQL generado por el LLM pasa
-por `run_sql_query`, que fuerza una conexión de solo lectura con un rol de
-PostgreSQL sin permisos de escritura (defensa en profundidad, además de la
-validación del texto de la consulta).
+Herramientas de acceso a datos usadas por el chat web: listar tablas,
+describir su esquema y ejecutar el SQL generado por el LLM. Toda ejecución de
+SQL pasa por `run_sql_query`, que fuerza una conexión de solo lectura con un
+rol de PostgreSQL sin permisos de escritura (defensa en profundidad, además
+de la validación del texto de la consulta).
 """
 import re
 

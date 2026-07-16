@@ -11,8 +11,5 @@ python manage.py migrate --noinput
 python manage.py bootstrap_readonly_role
 python manage.py seed_data
 
-echo "Arrancando servidor MCP en el puerto 8001..."
-python manage.py runmcp &
-
 echo "Arrancando chat web (Django) en el puerto 8000..."
 exec python manage.py runserver 0.0.0.0:8000

@@ -18,7 +18,25 @@ Si no se especifica un límite y la consulta puede devolver muchas filas, agrega
 
 Esquema disponible:
 {schema}
+
+Ejemplos de preguntas y su SQL correspondiente (few-shot, usa el mismo estilo):
+{examples}
 """
+
+# Ejemplos de few-shot: anclan al modelo al nombre real de las tablas/columnas
+# y le muestran patrones (join, agregación, GROUP BY, LIMIT/OFFSET) que los
+# modelos pequeños suelen fallar si solo tienen el esquema como contexto.
+FEW_SHOT_EXAMPLES = """Pregunta: ¿Cuántos productos pertenecen a la categoría "Hogar"?
+SQL: SELECT count(*) FROM shop_product p JOIN shop_category c ON p.category_id = c.id WHERE c.name = 'Hogar'
+
+Pregunta: ¿Cuál es el monto total de las órdenes canceladas?
+SQL: SELECT SUM(oi.quantity * oi.unit_price) AS total FROM shop_orderitem oi JOIN shop_order o ON oi.order_id = o.id WHERE o.status = 'cancelled'
+
+Pregunta: ¿Cuál es el producto que más unidades ha vendido en total?
+SQL: SELECT p.name, SUM(oi.quantity) AS total_vendido FROM shop_orderitem oi JOIN shop_product p ON oi.product_id = p.id GROUP BY p.name ORDER BY total_vendido DESC LIMIT 1
+
+Pregunta: ¿Cuál es el segundo país con más clientes registrados?
+SQL: SELECT country, count(*) AS total FROM shop_customer GROUP BY country ORDER BY total DESC LIMIT 1 OFFSET 1"""
 
 ANSWER_SYSTEM_PROMPT = """Eres un asistente de datos que responde preguntas de negocio en español, de \
 forma clara y breve, basándote ÚNICAMENTE en los resultados de la consulta SQL proporcionados. No \
@@ -49,7 +67,10 @@ def generate_sql(question: str, schema_text: str) -> str:
         model=settings.LLM_MODEL_NAME,
         temperature=0,
         messages=[
-            {"role": "system", "content": SQL_SYSTEM_PROMPT.format(schema=schema_text)},
+            {
+                "role": "system",
+                "content": SQL_SYSTEM_PROMPT.format(schema=schema_text, examples=FEW_SHOT_EXAMPLES),
+            },
             {"role": "user", "content": question},
         ],
     )

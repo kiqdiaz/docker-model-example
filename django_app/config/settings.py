@@ -60,13 +60,13 @@ DATABASES = {
     }
 }
 
-# Rol de PostgreSQL de solo lectura usado exclusivamente por las herramientas
-# que el LLM/MCP invoca para ejecutar SQL generado a partir de lenguaje natural.
-# Mantenerlo separado del usuario "admin" de Django es la defensa en profundidad
-# frente a que el modelo genere una consulta destructiva.
+# Rol de PostgreSQL de solo lectura usado exclusivamente para ejecutar el SQL
+# generado por el LLM a partir de lenguaje natural. Mantenerlo separado del
+# usuario "admin" de Django es la defensa en profundidad frente a que el
+# modelo genere una consulta destructiva.
 READONLY_DB = {
     "NAME": os.environ.get("POSTGRES_DB", "labdb"),
-    "USER": os.environ.get("POSTGRES_READONLY_USER", "mcp_readonly"),
+    "USER": os.environ.get("POSTGRES_READONLY_USER", "readonly_role"),
     "PASSWORD": os.environ.get("POSTGRES_READONLY_PASSWORD", "readonly_pw"),
     "HOST": os.environ.get("POSTGRES_HOST", "db"),
     "PORT": os.environ.get("POSTGRES_PORT", "5432"),
@@ -76,7 +76,24 @@ READONLY_DB = {
 LLM_BASE_URL = os.environ.get(
     "LLM_URL", "http://model-runner.docker.internal:12434/engines/llama.cpp/v1"
 )
-LLM_MODEL_NAME = os.environ.get("LLM_MODEL", "ai/deepseek-r1-distill-llama:8B-Q4_K_M")
+LLM_MODEL_NAME = os.environ.get("LLM_MODEL", "ai/qwen2.5:3B-Q4_K_M")
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+        },
+    },
+    "loggers": {
+        "assistant": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
 
 AUTH_PASSWORD_VALIDATORS = []
 

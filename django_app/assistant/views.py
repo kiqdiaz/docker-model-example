@@ -24,6 +24,7 @@ def api_chat(request):
         return JsonResponse({"error": "Cuerpo JSON inválido."}, status=400)
 
     question = (payload.get("message") or "").strip()
+    logger.warning("Pregunta recibida: %s", question)
     if not question:
         return JsonResponse({"error": "El mensaje no puede estar vacío."}, status=400)
 
@@ -31,6 +32,7 @@ def api_chat(request):
 
     try:
         sql = llm_client.generate_sql(question, schema_text)
+        logger.warning("SQL generado: %s", sql)
     except Exception:
         logger.exception("Error generando SQL a partir de la pregunta: %s", question)
         return JsonResponse({"error": "No se pudo contactar al LLM (Docker Model Runner)."}, status=502)
